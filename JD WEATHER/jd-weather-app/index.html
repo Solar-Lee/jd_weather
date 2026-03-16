@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JD Weather | Premium Forecast</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="weather-clear">
+    <div class="app-container">
+        <!-- Search Bar -->
+        <header class="search-header">
+            <div class="search-bar">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="city-input" placeholder="Search for a city..." autocomplete="off">
+                <button id="search-btn">Search</button>
+            </div>
+            <div id="error-message" class="error-toast hidden">City not found</div>
+        </header>
+
+        <!-- Main Content (Glassmorphism Card) -->
+        <main class="weather-card glass">
+            <!-- Loading State -->
+            <div id="loader" class="loader-container">
+                <div class="spinner"></div>
+                <p>Fetching weather data...</p>
+            </div>
+
+            <!-- Weather Details -->
+            <div id="weather-content" class="weather-content hidden">
+                <div class="current-weather">
+                    <h1 id="city-name" class="city">Taipei</h1>
+                    <p id="current-date" class="date">Monday, 16 March</p>
+                    
+                    <div class="temp-display">
+                        <div class="icon-huge" id="weather-icon-main">
+                            <i data-lucide="sun"></i>
+                        </div>
+                        <div class="temperature">
+                            <span id="temp-value">22</span>°C
+                        </div>
+                    </div>
+                    
+                    <p id="weather-description" class="description">Clear Sky</p>
+                </div>
+
+                <div class="weather-stats">
+                    <div class="stat glass-sub">
+                        <i data-lucide="wind"></i>
+                        <span class="stat-label">Wind</span>
+                        <span id="wind-speed" class="stat-value">12 km/h</span>
+                    </div>
+                    <div class="stat glass-sub">
+                        <i data-lucide="droplets"></i>
+                        <span class="stat-label">Humidity</span>
+                        <span id="humidity" class="stat-value">65%</span>
+                    </div>
+                    <div class="stat glass-sub">
+                        <i data-lucide="thermometer"></i>
+                        <span class="stat-label">Feels Like</span>
+                        <span id="feels-like" class="stat-value">24°C</span>
+                    </div>
+                </div>
+
+                <!-- 5 Day Forecast -->
+                <div class="forecast-section">
+                    <h3>5-Day Forecast</h3>
+                    <div class="forecast-container" id="forecast-container">
+                        <!-- JS injected forecast cards go here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+    <!-- 數位版權標記 -->
+    <meta name="copyright" content="© 2026 JADEDROP Inc. All Rights Reserved.">
+    <meta name="author" content="JADEDROP Intelligent Light Sensor System">
+    <meta name="generator" content="JADEDROP Core Engine v2.6 - Full Spectrum Restoration">
+    <meta name="application-name" content="JADEDROP UV Sense">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#000000">
+    <title>JADEDROP UV Sense</title>
+    <meta name="description" content="JADEDROP 即時環境 UV 偵測與美肌防護建議">
+
+    <!-- 引入字體與圖示 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* --- style.css --- */
+        :root {
+            --safe-top: env(safe-area-inset-top, 20px);
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+            --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+            --glass-bg: rgba(255, 255, 255, 0.08);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.75);
+            --neon-blue: #00f3ff;
+            --neon-purple: #bd00ff;
+            --neon-pink: #ff0099;
+            --uv-purple: #a855f7;
+            --ir-red: #9f1239;
+            --indicator-good: #4ade80;
+            --indicator-warn: #fbbf24;
+            --indicator-bad: #f87171;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            font-family: var(--font-main);
+            color: var(--text-primary);
+        }
+
+        /* 浮水印背景 */
+        body::after {
+            content: "JADEDROP";
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 60px;
+            color: rgba(255, 255, 255, 0.015);
+            pointer-events: none;
+            z-index: 0;
+            white-space: nowrap;
+            font-weight: 900;
+            letter-spacing: 12px;
+        }
+
+        /* 背景 Canvas */
+        #visual-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* UI 層級 */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: calc(var(--safe-top) + 16px) 20px calc(var(--safe-bottom) + 20px);
+            pointer-events: none;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        #ui-layer::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* 頂部資訊 */
+        .header {
+            text-align: left;
+            pointer-events: auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-shrink: 0;
+        }
+
+        .brand-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .brand {
+            font-size: 13px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 20px;
+            font-size: 11px;
+            backdrop-filter: blur(8px);
+            color: var(--text-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 180px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 光譜分析儀圖表容器 (Restored) */
+        .spectrum-container {
+            pointer-events: auto;
+            margin-top: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 12px;
+            width: 100%;
+            height: 160px;
+            position: relative;
+            display: none;
+            /* 預設隱藏 */
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .spectrum-container.visible {
+            display: block;
+            opacity: 1;
+        }
+
+        .spectrum-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .spectrum-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .spectrum-data-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            font-family: monospace;
+            color: #aaa;
+            margin-bottom: 4px;
+        }
+
+        .spec-val {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .spec-uv {
+            color: var(--uv-purple);
+        }
+
+        .spec-ir {
+            color: var(--ir-red);
+        }
+
+        #spectrum-canvas {
+            width: 100%;
+            height: 100px;
+        }
+
+        /* 核心數值顯示區 */
+        .main-display {
+            text-align: center;
+            pointer-events: auto;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 10px 0;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .main-display.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .uv-circle-container {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        /* 呼吸光暈效果 */
+        .uv-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
+            animation: breathe 4s infinite ease-in-out;
+            z-index: -1;
+        }
+
+        @keyframes breathe {
+
+            0%,
+            100% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 0.5;
+            }
+
+            50% {
+                transform: translate(-50%, -50%) scale(1.2);
+                opacity: 0.8;
+            }
+        }
+
+        .uv-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 0px;
+            color: var(--text-secondary);
+        }
+
+        .uv-value {
+            font-size: 80px;
+            font-weight: 200;
+            line-height: 1;
+            letter-spacing: -4px;
+            background: linear-gradient(180deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .uv-context {
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--text-secondary);
+            margin-top: -5px;
+        }
+
+        .env-status {
+            margin-top: 10px;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(4px);
+        }
+
+        /* 天氣資訊列 (Restored) */
+        .weather-row {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.9);
+            background: rgba(0, 0, 0, 0.2);
+            padding: 8px 16px;
+            border-radius: 12px;
+            backdrop-filter: blur(4px);
+            margin-top: 15px;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .weather-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* 美肌儀表板 (Beauty Dashboard) */
+        .beauty-dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            /* 4欄 */
+            gap: 8px;
+            width: 100%;
+            max-width: 360px;
+            margin-top: 15px;
+        }
+
+        .beauty-item {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 10px 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            transition: transform 0.2s;
+        }
+
+        .beauty-item:active {
+            transform: scale(0.95);
+        }
+
+        .beauty-icon {
+            margin-bottom: 6px;
+            color: var(--text-primary);
+            opacity: 0.9;
+        }
+
+        .beauty-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+        }
+
+        .beauty-val {
+            font-size: 12px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .beauty-val.alert {
+            color: var(--neon-pink);
+        }
+
+        /* 底部建議卡片 */
+        .bottom-panel {
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            flex-shrink: 0;
+        }
+
+        .advice-card {
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 20px;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .advice-card.active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* 標籤頁切換 */
+        .card-tabs {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 8px;
+        }
+
+        .tab-btn {
+            font-size: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            position: relative;
+            padding-bottom: 2px;
+            transition: color 0.3s;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -9px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #fff;
+        }
+
+        .advice-content {
+            font-size: 14px;
+            line-height: 1.6;
+            min-height: 60px;
+        }
+
+        .highlight {
+            color: var(--neon-blue);
+            font-weight: 500;
+        }
+
+        .warning {
+            color: var(--neon-pink);
+            font-weight: 500;
+        }
+
+        .cta-btn {
+            display: block;
+            width: 100%;
+            margin-top: 15px;
+            padding: 14px;
+            background: #fff;
+            color: #000;
+            text-align: center;
+            border-radius: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            transition: transform 0.2s, background 0.3s;
+            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .cta-btn:active {
+            transform: scale(0.98);
+        }
+
+        .cta-btn.danger {
+            background: linear-gradient(135deg, #ff4d4d, #ff0055);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(255, 0, 85, 0.4);
+            border: none;
+        }
+
+        /* 按鈕群組 */
+        .control-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.8);
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .icon-btn.active,
+        .icon-btn:active {
+            background: rgba(255, 255, 255, 0.3);
+            color: #fff;
+        }
+
+        /* Debug 面板 (隱藏式) */
+        .debug-panel {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(15px);
+            padding: 80px 24px;
+            z-index: 20;
+            display: none;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .debug-panel.open {
+            display: block;
+        }
+
+        .debug-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        /* 啟動畫面 */
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .start-btn {
+            margin-top: 40px;
+            padding: 16px 50px;
+            background: #fff;
+            color: #000;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .start-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 隱藏的 video 元素 */
+        #hidden-video {
+            display: none;
+            width: 64px;
+            height: 64px;
+        }
+
+        #hidden-canvas {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 視覺 Canvas -->
+    <canvas id="visual-canvas"></canvas>
+
+    <!-- 隱藏取樣元件 -->
+    <video id="hidden-video" playsinline muted autoplay></video>
+    <canvas id="hidden-canvas" width="64" height="64"></canvas>
+
+    <!-- 啟動畫面 -->
+    <div id="start-screen">
+        <i data-lucide="droplet" size="48" style="color:#fff; margin-bottom:20px; opacity:0.8;"></i>
+        <h1 style="font-weight: 300; letter-spacing: 4px; margin-bottom: 10px;">JADEDROP</h1>
+        <p style="color: #888; font-size: 14px; letter-spacing: 1px;">Intelligent Light Sensor<br>全光譜智能環境感知系統</p>
+
+        <button class="start-btn" id="init-btn">開啟感知模式</button>
+
+        <p style="font-size: 10px; color: #555; margin-top: 30px; line-height: 1.5;">
+            系統將分析氣溫、濕度、紫外線與空氣品質<br>為您提供專屬的美肌與穿搭建議
+        </p>
+    </div>
+
+    <!-- 主 UI -->
+    <div id="ui-layer">
+        <div class="header">
+            <div class="brand-group">
+                <div class="brand">
+                    <i data-lucide="droplet" size="14" fill="#fff"></i> JADEDROP
+                </div>
+                <div class="status-badge" id="loc-status-badge">
+                    <i id="loc-icon" data-lucide="map-pin" size="10"></i>
+                    <span id="loc-text">定位中...</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <button class="icon-btn" id="toggle-mode" title="室內/外切換">
+                    <i data-lucide="zap" size="20"></i>
+                </button>
+                <button class="icon-btn" id="toggle-spectrum" title="光譜分析">
+                    <i data-lucide="activity" size="20"></i>
+                </button>
+                <button class="icon-btn" id="toggle-debug" title="系統數據">
+                    <i data-lucide="info" size="20"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="spectrum-container" id="spectrum-panel">
+            <div class="spectrum-header">
+                <div class="spectrum-label">Ambient Spectrum (Inferred)</div>
+                <div style="font-size: 9px; color: #888;">Live Sensor</div>
+            </div>
+            <div class="spectrum-data-row">
+                <span>UV-A/B <span class="spec-val spec-uv" id="spec-uv-val">--%</span></span>
+                <span>Visible <span class="spec-val" id="spec-vis-val">--%</span></span>
+                <span>IR (Heat) <span class="spec-val spec-ir" id="spec-ir-val">--%</span></span>
+            </div>
+            <canvas id="spectrum-canvas"></canvas>
+        </div>
+
+        <div class="main-display" id="main-display">
+            <div class="uv-circle-container">
+                <div class="uv-glow"></div>
+                <div class="uv-label">Effective UV</div>
+                <div class="uv-value" id="uv-val">--</div>
+                <div class="uv-context" id="uv-desc">偵測環境光源...</div>
+            </div>
+
+            <div class="env-status" id="env-status-btn">
+                <span id="indoor-outdoor-icon"><i data-lucide="sun"></i></span>
+                <span id="indoor-outdoor-text">環境分析中</span>
+            </div>
+
+            <!-- 恢復顯示的天氣資訊列 -->
+            <div class="weather-row" id="weather-row" style="opacity:0; transition: opacity 1s;">
+                <div class="weather-item">
+                    <i data-lucide="thermometer" size="14"></i>
+                    <span id="weather-temp">--°C</span>
+                </div>
+                <div class="weather-item">
+                    <i data-lucide="droplets" size="14"></i>
+                    <span id="weather-humid">--%</span>
+                </div>
+                <div class="weather-item">
+                    <i id="weather-icon-el" data-lucide="cloud" size="14"></i>
+                    <span id="weather-desc">--</span>
+                </div>
+            </div>
+
+            <!-- 美肌與生活儀表板 -->
+            <div class="beauty-dashboard" id="beauty-dashboard" style="opacity:0; transition: opacity 1s;">
+                <!-- 1. 美肌保濕 (濕度反向) -->
+                <div class="beauty-item">
+                    <i class="beauty-icon" data-lucide="droplets" size="18"></i>
+                    <div class="beauty-label">保濕需求</div>
+                    <div class="beauty-val" id="val-hydration">--</div>
+                </div>
+                <!-- 2. 控油/持妝 (高溫) -->
+                <div class="beauty-item">
+                    <i class="beauty-icon" data-lucide="sparkles" size="18"></i>
+                    <div class="beauty-label">持妝難度</div>
+                    <div class="beauty-val" id="val-makeup">--</div>
+                </div>
+                <!-- 3. 髮型/毛躁 (高濕) -->
+                <div class="beauty-item">
+                    <i class="beauty-icon" data-lucide="wind" size="18"></i>
+                    <div class="beauty-label">髮型蓬鬆</div>
+                    <div class="beauty-val" id="val-hair">--</div>
+                </div>
+                <!-- 4. 空氣/淨化 (AQI) -->
+                <div class="beauty-item">
+                    <i class="beauty-icon" data-lucide="cloud-fog" size="18"></i>
+                    <div class="beauty-label">空氣淨化</div>
+                    <div class="beauty-val" id="val-air">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="advice-card" id="advice-card">
+                <div class="card-tabs">
+                    <div class="tab-btn active" id="tab-outfit">穿搭建議</div>
+                    <div class="tab-btn" id="tab-beauty">美肌對策</div>
+                    <div class="tab-btn" id="tab-life">生活助手</div>
+                </div>
+
+                <div class="advice-content" id="advice-content">
+                    正在下載氣象與環境數據...
+                </div>
+
+                <a href="#" class="cta-btn" id="cta-btn" style="display:none;">查看 JADEDROP 美膚傘</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Debug 面板 -->
+    <div class="debug-panel" id="debug-panel">
+        <h3 style="margin-bottom: 20px; color: var(--neon-blue);">JADEDROP FUSION MATRIX</h3>
+        <div class="debug-row"><span>Mode</span><span id="dbg-mode">Auto</span></div>
+        <div class="debug-row"><span>Location</span><span id="dbg-location">--</span></div>
+        <div class="debug-row"><span>GPS Accuracy</span><span id="dbg-gps">--</span></div>
+        <div class="debug-row"><span>Apparent Temp</span><span id="dbg-app-temp">--</span></div>
+        <div class="debug-row"><span>Humidity</span><span id="dbg-humid">--</span></div>
+        <div class="debug-row"><span>AQI (US)</span><span id="dbg-aqi">--</span></div>
+        <div class="debug-row"><span>UV Index (API)</span><span id="dbg-base-uv">--</span></div>
+        <div class="debug-row"><span>Light (Lux%)</span><span id="dbg-light-pct">--</span></div>
+        <div class="debug-row"><span>Effective UV</span><span id="dbg-eff-uv">--</span></div>
+        <br>
+        <button
+            style="padding: 10px; border: 1px solid #fff; background: none; color: #fff; width: 100%; border-radius: 8px;"
+            onclick="window.location.reload()">RELOAD SYSTEM</button>
+        <button id="close-debug"
+            style="margin-top: 10px; padding: 10px; border: none; background: rgba(255,255,255,0.2); color: #fff; width: 100%; border-radius: 8px;">CLOSE</button>
+    </div>
+
+    <script>
+        // --- Core System Init ---
+        lucide.createIcons();
+
+        // Global State
+        const state = {
+            weather: {
+                temp: null, appTemp: null, humidity: null, code: null,
+                desc: '', icon: '', locationName: '定位中...',
+                aqi: null, isDay: 1
+            },
+            uv: { base: 0, effective: 0 },
+            sensor: { confidence: 0.5, lightPct: 0, mode: 'auto' },
+            advice: { outfit: '', beauty: '', life: '', gear: '' },
+            ui: { spectrumVisible: false }
+        };
+
+        /* --- Spectrum Analyzer Module (Restored) --- */
+        class SpectrumAnalyzer {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                const parent = this.canvas.parentElement;
+                this.width = parent.clientWidth;
+                this.height = parent.clientHeight - 40; // Adjust for header
+                this.canvas.width = this.width;
+                this.canvas.height = this.height;
+            }
+
+            gaussian(x, mean, sigma) {
+                return Math.exp(-0.5 * Math.pow((x - mean) / sigma, 2));
+            }
+
+            draw(cameraData, effectiveUV) {
+                const ctx = this.ctx;
+                const w = this.width;
+                const h = this.height;
+                const rgb = cameraData.rgb; // {r, g, b}
+
+                ctx.clearRect(0, 0, w, h);
+
+                // Grid
+                ctx.strokeStyle = "rgba(255,255,255,0.05)";
+                ctx.lineWidth = 1;
+                for (let i = 1; i < 4; i++) {
+                    ctx.beginPath(); ctx.moveTo(0, h * i / 4); ctx.lineTo(w, h * i / 4); ctx.stroke();
+                }
+
+                // Normalize Data
+                const nr = rgb.r / 255;
+                const ng = rgb.g / 255;
+                const nb = rgb.b / 255;
+                const lightPct = cameraData.lightPct;
+
+                // Inferred intensities
+                const uvIntensity = Math.min(1.2, effectiveUV / 8);
+                const irIntensity = Math.min(1.2, lightPct * 1.2);
+
+                // Update text values
+                document.getElementById('spec-uv-val').innerText = (uvIntensity * 100).toFixed(0) + '%';
+                document.getElementById('spec-vis-val').innerText = (lightPct * 100).toFixed(0) + '%';
+                document.getElementById('spec-ir-val').innerText = (irIntensity * 100).toFixed(0) + '%';
+
+                // Draw Curve
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+
+                for (let x = 0; x < w; x++) {
+                    const nm = 350 + (x / w) * (850 - 350); // nm range
+                    let yVal = 0;
+
+                    if (nm < 420) yVal += uvIntensity * this.gaussian(nm, 360, 40);
+
+                    // Visible peaks
+                    yVal += nb * this.gaussian(nm, 460, 30);
+                    yVal += ng * this.gaussian(nm, 540, 35);
+                    yVal += nr * this.gaussian(nm, 620, 40);
+
+                    if (nm > 680) yVal += irIntensity * this.gaussian(nm, 800, 80);
+
+                    const finalH = Math.min(1, yVal * 1.2);
+                    const y = h - (finalH * h * 0.9) - 2;
+
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+
+                const gradient = ctx.createLinearGradient(0, 0, w, 0);
+                gradient.addColorStop(0.0, "rgba(140, 0, 255, 0.8)"); // UV
+                gradient.addColorStop(0.2, "rgba(0, 0, 255, 0.5)");   // Blue
+                gradient.addColorStop(0.5, "rgba(0, 255, 0, 0.5)");   // Green
+                gradient.addColorStop(0.7, "rgba(255, 200, 0, 0.5)"); // Yellow
+                gradient.addColorStop(0.9, "rgba(255, 0, 0, 0.5)");   // Red
+                gradient.addColorStop(1.0, "rgba(150, 0, 0, 0.8)");   // IR
+
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                ctx.strokeStyle = "rgba(255,255,255,0.8)";
+                ctx.stroke();
+            }
+        }
+
+        /* --- Module: Sensors (GPS + Camera) --- */
+        class SensorManager {
+            constructor() {
+                this.video = document.getElementById('hidden-video');
+                this.ctx = document.getElementById('hidden-canvas').getContext('2d', { willReadFrequently: true });
+                this.dbg = {
+                    gps: document.getElementById('dbg-gps'),
+                    light: document.getElementById('dbg-light-pct'),
+                    conf: document.getElementById('dbg-mode')
+                };
+                // Init Spectrum
+                this.spectrum = new SpectrumAnalyzer('spectrum-canvas');
+            }
+
+            async init() {
+                this.initCamera().catch(e => console.warn("Cam fail", e));
+                return this.initGPS();
+            }
+
+            initGPS() {
+                return new Promise(resolve => {
+                    if (!navigator.geolocation) { this.handleGeoError(0); resolve(); return; }
+
+                    const onPos = (pos) => {
+                        const acc = Math.round(pos.coords.accuracy);
+                        this.dbg.gps.innerText = `±${acc}m`;
+                        updateLocation(pos.coords.latitude, pos.coords.longitude);
+                        resolve(pos);
+                    };
+
+                    navigator.geolocation.getCurrentPosition(onPos, (err) => {
+                        console.warn("GPS Fail", err);
+                        this.handleGeoError(err.code);
+                        resolve();
+                    }, { enableHighAccuracy: true, timeout: 8000 });
+                });
+            }
+
+            handleGeoError(code) {
+                const msg = code === 1 ? "權限被拒" : "訊號微弱";
+                document.getElementById('loc-text').innerText = msg;
+                document.getElementById('loc-icon').setAttribute('data-lucide', 'map-pin-off');
+                lucide.createIcons();
+            }
+
+            async initCamera() {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment', width: 64, height: 64 }
+                });
+                this.video.srcObject = stream;
+                this.video.play();
+                setInterval(() => this.processFrame(), 500); // Faster update for spectrum
+            }
+
+            processFrame() {
+                if (this.video.readyState < 2) return;
+                this.ctx.drawImage(this.video, 0, 0, 64, 64);
+                const data = this.ctx.getImageData(0, 0, 64, 64).data;
+
+                let rTot = 0, gTot = 0, bTot = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                    rTot += data[i]; gTot += data[i + 1]; bTot += data[i + 2];
+                }
+                const count = data.length / 4;
+                const avgR = rTot / count;
+                const avgG = gTot / count;
+                const avgB = bTot / count;
+
+                const bri = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB);
+
+                // Update State
+                state.sensor.lightPct = Math.min(1, bri / 220);
+                this.dbg.light.innerText = (state.sensor.lightPct * 100).toFixed(0) + '%';
+
+                // Draw Spectrum if visible
+                if (state.ui.spectrumVisible) {
+                    this.spectrum.draw(
+                        { rgb: { r: avgR, g: avgG, b: avgB }, lightPct: state.sensor.lightPct },
+                        state.uv.effective
+                    );
+                }
+
+                // Auto Detect Indoor/Outdoor
+                if (state.sensor.mode === 'auto') {
+                    let conf = 0.2;
+                    if (state.sensor.lightPct > 0.6) conf = 0.9;
+                    else if (state.sensor.lightPct > 0.3) conf = 0.5;
+                    state.sensor.confidence = conf;
+                }
+            }
+        }
+
+        /* --- Module: Data Fetcher (Multi-Source) --- */
+        async function updateLocation(lat, lon) {
+            try {
+                const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=uv_index,is_day,temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&timezone=auto`;
+                const aUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi`;
+
+                const [wRes, aRes] = await Promise.all([fetch(wUrl), fetch(aUrl)]);
+                const wData = await wRes.json();
+                const aData = await aRes.json();
+
+                if (wData.current) {
+                    const c = wData.current;
+                    state.weather.temp = c.temperature_2m;
+                    state.weather.appTemp = c.apparent_temperature;
+                    state.weather.humidity = c.relative_humidity_2m;
+                    state.weather.isDay = c.is_day;
+                    state.weather.code = c.weather_code;
+                    state.uv.base = c.uv_index;
+                    state.weather.desc = decodeWeatherCode(c.weather_code);
+                    state.weather.icon = getWeatherIcon(c.weather_code); // Helper needed
+                }
+                if (aData.current) {
+                    state.weather.aqi = aData.current.us_aqi;
+                }
+
+                updateDebug();
+                generateAllAdvice();
+                renderUI();
+
+            } catch (e) { console.error("Data Fetch Error", e); }
+
+            // Geo Logic
+            let locName = "";
+            try {
+                const gRes = await fetch(`https://geocoding-api.open-meteo.com/v1/reverse?latitude=${lat}&longitude=${lon}&count=1&language=zh`);
+                const gData = await gRes.json();
+                if (gData.results?.[0]) {
+                    const r = gData.results[0];
+                    if (r.name && r.admin1) locName = r.name.includes(r.admin1) ? r.name : `${r.admin1} ${r.name}`;
+                    else locName = r.name || r.admin1;
+                }
+            } catch (e) { }
+
+            if (!locName) {
+                try {
+                    const bRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`);
+                    const bData = await bRes.json();
+                    const city = bData.city || bData.principalSubdivision;
+                    const dist = bData.locality;
+                    if (city && dist) locName = `${city} ${dist}`;
+                    else locName = dist || city;
+                } catch (e) { }
+            }
+
+            if (locName) {
+                state.weather.locationName = locName;
+                document.getElementById('loc-text').innerText = locName;
+                document.getElementById('dbg-location').innerText = locName;
+            }
+        }
+
+        function decodeWeatherCode(code) {
+            if (code === 0) return "晴朗";
+            if (code <= 3) return "多雲";
+            if (code <= 48) return "起霧";
+            if (code <= 67) return "有雨";
+            if (code <= 77) return "降雪";
+            if (code <= 82) return "陣雨";
+            return "雷雨";
+        }
+
+        function getWeatherIcon(code) {
+            if (code === 0) return "sun";
+            if (code <= 3) return "cloud-sun";
+            if (code <= 48) return "cloud-fog";
+            if (code <= 67) return "cloud-rain";
+            if (code <= 77) return "snowflake";
+            if (code <= 82) return "cloud-drizzle";
+            return "cloud-lightning";
+        }
+
+        /* --- Logic: Beauty & Lifestyle Algorithm --- */
+        function generateAllAdvice() {
+            const w = state.weather;
+            const uv = state.uv.effective;
+            const isHot = w.appTemp > 28;
+            const isHumid = w.humidity > 70;
+            const isDry = w.humidity < 45;
+
+            // 1. Outfit Advice
+            let outfit = "";
+            if (w.appTemp >= 30) outfit = "酷熱警報！請穿著透氣排汗衫、寬鬆衣物，避免深色吸熱。";
+            else if (w.appTemp >= 26) outfit = "悶熱，建議短袖、無袖上衣搭配透氣褲裝。";
+            else if (w.appTemp >= 21) outfit = "舒適宜人，單穿長袖或短袖搭配薄外套即可。";
+            else if (w.appTemp >= 16) outfit = "微涼有風，建議穿著風衣、針織衫或帽T。";
+            else if (w.appTemp >= 11) outfit = "氣溫偏低，請穿著厚外套、發熱衣或刷毛內裡。";
+            else outfit = "嚴寒！請採「洋蔥式穿法」：發熱衣+毛衣+防風外套，注意頸部保暖。";
+
+            if ([51, 53, 61, 63, 80].includes(w.code)) outfit += " <span class='highlight'>今日有雨，請穿著防水鞋具。</span>";
+
+            // 2. Beauty Advice
+            let beauty = "";
+            if (isHumid && isHot) beauty = "濕熱環境易導致<span class='warning'>底妝土石流</span>，建議使用控油底妝並隨身攜帶蜜粉。";
+            else if (isDry) beauty = "空氣乾燥，肌膚缺水警報！請加強保濕，建議隨身攜帶保濕噴霧。";
+            else beauty = "濕度適中，膚況穩定，維持日常保養即可。";
+
+            if (w.aqi > 100) beauty += "<br><span class='warning'>空氣品質差</span>，易堵塞毛孔，回家請務必深層清潔。";
+
+            if (uv > 5) beauty += "<br>紫外線強，請每 2 小時補擦防曬，預防<span class='warning'>光老化</span>。";
+
+            // 3. Life Helper
+            let life = "";
+            if (w.humidity > 75) life += "濕度極高，髮型容易<span class='warning'>扁塌毛躁</span>，建議綁髮或使用抗躁產品。<br>";
+            else if (w.humidity < 40) life += "空氣乾燥，頭髮易產生靜電，建議使用護髮油。<br>";
+
+            if (w.code > 50 || w.humidity > 80) life += "不適合戶外曬衣，建議使用烘衣機或除濕機。";
+            else if (w.isDay && uv > 3) life += "陽光充足，是<span class='highlight'>曬棉被</span>的好日子！";
+            else life += "適合一般晾曬。";
+
+            state.advice = { outfit, beauty, life };
+        }
+
+        /* --- UI Render --- */
+        function renderUI() {
+            const w = state.weather;
+
+            let envFactor = state.sensor.confidence > 0.6 ? 1.0 : 0.1;
+            state.uv.effective = state.uv.base * envFactor * Math.max(0.1, state.sensor.lightPct);
+
+            const uvDisp = state.uv.effective.toFixed(1);
+            document.getElementById('uv-val').innerText = uvDisp;
+
+            const descEl = document.getElementById('uv-desc');
+            if (state.uv.effective < 2) descEl.innerText = "室內/低輻射，安全舒適";
+            else if (state.uv.effective < 6) descEl.innerText = "中等強度，外出請防護";
+            else descEl.innerText = "高危險級！光老化警報";
+
+            const isOutdoor = state.sensor.confidence > 0.6;
+            document.getElementById('indoor-outdoor-text').innerText = isOutdoor ? "戶外環境 Outdoor" : "室內環境 Indoor";
+            document.getElementById('indoor-outdoor-icon').innerHTML = `<i data-lucide="${isOutdoor ? 'sun' : 'home'}"></i>`;
+
+            // 2. Update Weather Row (Restored)
+            if (w.temp !== null) {
+                document.getElementById('weather-temp').innerText = `${Math.round(w.temp)}°C`;
+                document.getElementById('weather-humid').innerText = `${w.humidity}%`;
+                document.getElementById('weather-desc').innerText = w.desc;
+                document.getElementById('weather-icon-el').setAttribute('data-lucide', w.icon || 'cloud');
+                document.getElementById('weather-row').style.opacity = 1;
+            }
+
+            // 3. Update Beauty Dashboard
+            const humEl = document.getElementById('val-hydration');
+            if (w.humidity < 45) { humEl.innerText = "嚴重缺水"; humEl.className = "beauty-val alert"; }
+            else if (w.humidity > 75) { humEl.innerText = "油膩警戒"; humEl.className = "beauty-val alert"; }
+            else { humEl.innerText = "水油平衡"; humEl.className = "beauty-val"; }
+
+            const mkEl = document.getElementById('val-makeup');
+            if (w.appTemp > 28 && w.humidity > 70) { mkEl.innerText = "極易脫妝"; mkEl.className = "beauty-val alert"; }
+            else { mkEl.innerText = "持久"; mkEl.className = "beauty-val"; }
+
+            const hairEl = document.getElementById('val-hair');
+            if (w.humidity > 75) { hairEl.innerText = "易扁塌"; hairEl.className = "beauty-val alert"; }
+            else { hairEl.innerText = "蓬鬆"; hairEl.className = "beauty-val"; }
+
+            const airEl = document.getElementById('val-air');
+            if (w.aqi > 100) { airEl.innerText = "不健康"; airEl.className = "beauty-val alert"; }
+            else { airEl.innerText = "清新"; airEl.className = "beauty-val"; }
+
+            document.getElementById('beauty-dashboard').style.opacity = 1;
+
+            // 4. Update Advice Card
+            updateTabContent();
+            document.getElementById('advice-card').classList.add('active');
+            document.getElementById('main-display').classList.add('visible');
+
+            const cta = document.getElementById('cta-btn');
+            if (state.uv.effective > 5) {
+                cta.style.display = 'block';
+                if (state.uv.effective > 8) cta.classList.add('danger');
+            } else {
+                cta.style.display = 'none';
+            }
+
+            lucide.createIcons();
+        }
+
+        // Tab Logic
+        let activeTab = 'outfit';
+        const tabs = {
+            outfit: document.getElementById('tab-outfit'),
+            beauty: document.getElementById('tab-beauty'),
+            life: document.getElementById('tab-life')
+        };
+        const contentEl = document.getElementById('advice-content');
+
+        function updateTabContent() {
+            if (!state.advice.outfit) return;
+            contentEl.innerHTML = state.advice[activeTab];
+        }
+
+        Object.keys(tabs).forEach(key => {
+            tabs[key].addEventListener('click', () => {
+                Object.values(tabs).forEach(el => el.classList.remove('active'));
+                tabs[key].classList.add('active');
+                activeTab = key;
+                updateTabContent();
+            });
+        });
+
+        function updateDebug() {
+            document.getElementById('dbg-app-temp').innerText = state.weather.appTemp;
+            document.getElementById('dbg-humid').innerText = state.weather.humidity;
+            document.getElementById('dbg-aqi').innerText = state.weather.aqi;
+            document.getElementById('dbg-base-uv').innerText = state.uv.base;
+            document.getElementById('dbg-eff-uv').innerText = state.uv.effective.toFixed(2);
+        }
+
+        // --- Init Flow ---
+        const sensorMgr = new SensorManager();
+        const canvasRenderer = new UVSmoothRenderer('visual-canvas');
+        let loopRunning = false;
+
+        document.getElementById('init-btn').addEventListener('click', async () => {
+            document.getElementById('start-screen').style.display = 'none';
+            await sensorMgr.init();
+            loopRunning = true;
+            animationLoop();
+        });
+
+        // Toggle Buttons
+        document.getElementById('toggle-debug').addEventListener('click', () =>
+            document.getElementById('debug-panel').classList.toggle('open'));
+        document.getElementById('close-debug').addEventListener('click', () =>
+            document.getElementById('debug-panel').classList.remove('open'));
+
+        let manualModeIdx = 0;
+        const modes = ['auto', 'outdoor', 'indoor'];
+        document.getElementById('toggle-mode').addEventListener('click', () => {
+            manualModeIdx = (manualModeIdx + 1) % 3;
+            state.sensor.mode = modes[manualModeIdx];
+            if (state.sensor.mode === 'outdoor') state.sensor.confidence = 1.0;
+            else if (state.sensor.mode === 'indoor') state.sensor.confidence = 0.0;
+            document.getElementById('dbg-mode').innerText = state.sensor.mode.toUpperCase();
+            const icons = ['zap', 'sun', 'home'];
+            document.getElementById('toggle-mode').innerHTML = `<i data-lucide="${icons[manualModeIdx]}" size="20"></i>`;
+            lucide.createIcons();
+            renderUI();
+        });
+
+        // Spectrum Toggle
+        document.getElementById('toggle-spectrum').addEventListener('click', () => {
+            const panel = document.getElementById('spectrum-panel');
+            state.ui.spectrumVisible = !state.ui.spectrumVisible;
+            if (state.ui.spectrumVisible) {
+                panel.classList.add('visible');
+                document.getElementById('toggle-spectrum').classList.add('active');
+                sensorMgr.spectrum.resize(); // Force resize calc
+            } else {
+                panel.classList.remove('visible');
+                document.getElementById('toggle-spectrum').classList.remove('active');
+            }
+        });
+
+        /* --- Visual Renderer --- */
+        function UVSmoothRenderer(id) {
+            const canvas = document.getElementById(id);
+            const ctx = canvas.getContext('2d');
+            let w, h, particles = [];
+
+            const resize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; };
+            window.addEventListener('resize', resize);
+            resize();
+
+            for (let i = 0; i < 60; i++) particles.push({
+                x: Math.random() * w, y: Math.random() * h,
+                vx: (Math.random() - 0.5) * 0.5, vy: -(Math.random() * 0.5 + 0.2),
+                size: Math.random() * 2
+            });
+
+            this.render = (uv) => {
+                let c1 = [30, 30, 40], c2 = [60, 60, 80];
+                if (uv > 8) { c1 = [100, 20, 20]; c2 = [200, 80, 50]; }
+                else if (uv > 5) { c1 = [180, 140, 0]; c2 = [255, 180, 50]; }
+                else if (uv > 2) { c1 = [0, 100, 180]; c2 = [100, 200, 255]; }
+
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, `rgb(${c1})`);
+                grad.addColorStop(1, `rgb(${c2})`);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                particles.forEach(p => {
+                    p.x += p.vx; p.y += p.vy;
+                    if (p.y < 0) { p.y = h; p.x = Math.random() * w; }
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+                });
+            }
+        }
+
+        function animationLoop() {
+            if (loopRunning) {
+                canvasRenderer.render(state.uv.effective);
+                requestAnimationFrame(animationLoop);
+            }
+        }
+    </script>
+</body>
+
+</html>
